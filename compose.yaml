@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  nextcloud-db:
+    image: mariadb:10.6
+    container_name: nextcloud-db
+    restart: always
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+    volumes:
+      - nextcloud_db:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=sua_senha_root_segura
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=senha_usuario_nextcloud
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - skynet-network
+
+  nextcloud-app:
+    image: nextcloud:latest
+    container_name: nextcloud-app
+    restart: always
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      - nextcloud_config:/var/www/html
+      # MAPEAMENTO DOS DOIS HDs (Ajuste o caminho da esquerda conforme seu servidor)
+      - /media/suporte/hd1:/mnt/hd1
+      - /media/suporte/hd2:/mnt/hd2
+    environment:
+      - MYSQL_HOST=nextcloud-db
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=senha_usuario_nextcloud
+      - PHP_MEMORY_LIMIT=1G
+      - PHP_UPLOAD_LIMIT=10G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - skynet-network
+
+networks:
+  # USANDO A MESMA REDE DO SEU SAMBA
+  # Se o container do samba já existir, use 'external: true'
+  skynet-network:
+    name: skynet-network 
+    driver: bridge
+
+volumes:
+  nextcloud_db:
+  nextcloud_config:
