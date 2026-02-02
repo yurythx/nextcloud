@@ -4,7 +4,7 @@ services:
   nextcloud-db:
     image: mariadb:10.6
     container_name: nextcloud-db
-    restart: always
+    restart: unless-stopped
     command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
     volumes:
       - nextcloud_db:/var/lib/mysql
@@ -19,12 +19,12 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - skynet-network
+      - mediahome
 
   nextcloud-app:
     image: nextcloud:latest
     container_name: nextcloud-app
-    restart: always
+    restart: unless-stopped
     depends_on:
       nextcloud-db:
         condition: service_healthy
@@ -32,9 +32,9 @@ services:
       - "8080:80"
     volumes:
       - nextcloud_config:/var/www/html
-      # MAPEAMENTO DOS DOIS HDs (Ajuste o caminho da esquerda conforme seu servidor)
-      - /media/suporte/hd1:/mnt/hd1
-      - /media/suporte/hd2:/mnt/hd2
+      # ESPELHAMENTO DO SAMBA (Caminhos idênticos aos do seu host)
+      - /mnt/dados:/mnt/dados
+      - /mnt/dados2:/mnt/dados2
     environment:
       - MYSQL_HOST=nextcloud-db
       - MYSQL_DATABASE=nextcloud
@@ -48,14 +48,12 @@ services:
       timeout: 10s
       retries: 3
     networks:
-      - skynet-network
+      - mediahome
 
 networks:
-  # USANDO A MESMA REDE DO SEU SAMBA
-  # Se o container do samba já existir, use 'external: true'
-  skynet-network:
-    name: skynet-network 
-    driver: bridge
+  # Referenciando a rede já existente do Samba
+  mediahome:
+    external: true
 
 volumes:
   nextcloud_db:
